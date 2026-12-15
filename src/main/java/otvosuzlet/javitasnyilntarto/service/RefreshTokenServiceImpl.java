@@ -18,6 +18,9 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
     @Autowired
     private RefreshTokenRepository refreshTokenRepository;
 
+    @Autowired
+    private JWTService jwtService;
+
     @Override
     @Transactional(readOnly = true)
     public List<RefreshTokenDataDto> getActiveTokens(String username) {
@@ -34,10 +37,29 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
         RefreshToken token = refreshTokenRepository.findByIdAndUserUsername(id, username)
             .orElseThrow(() -> new InvalidCredentialsException("Refresh token not found"));
 
+        jwtService.invalidateTokensForUserId(token.getUser().getId());
+        revokeChain(token);
+    }
+
+    /** Revokes the token together with every predecessor and successor in its rotation chain. */
+    private void revokeChain(RefreshToken token) {
+        RefreshToken predecessor = token.getSupersedes();
+        while (predecessor != null) {
+            revoke(predecessor);
+            predecessor = predecessor.getSupersedes();
+        }
+        RefreshToken successor = token.getSupersededBy();
+        while (successor != null) {
+            revoke(successor);
+            successor = successor.getSupersededBy();
+        }
+        revoke(token);
+    }
+
+    private void revoke(RefreshToken token) {
         if (token.getRevokedAt() == null || token.getRevokedAt().isAfter(Instant.now())) {
             token.setRevokedAt(Instant.now());
         }
-
         refreshTokenRepository.save(token);
     }
 }

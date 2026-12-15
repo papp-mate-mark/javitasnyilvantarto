@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Date;
 import java.util.HashMap;
@@ -85,8 +86,6 @@ class JwtTokenIntegrationTest {
     }
 
     private static final String TEST_PASSWORD = "testPassword123";
-    private static final long ACCESS_TTL_MS = 900_000L;
-    private static final long REFRESH_TTL_MS = 86_400_000L;
 
     @Autowired
     private MockMvc mockMvc;
@@ -528,6 +527,43 @@ class JwtTokenIntegrationTest {
         refreshExpectingUnauthorized(initial.refreshToken());
     }
 
+    // --- Active session invalidation ---
+
+    /**
+     * Invalidating the session used by the current login must reject its access token
+     * immediately and revoke its refresh token.
+     */
+    @Test
+    void invalidatingCurrentSessionRevokesAccessAndRefreshToken() throws Exception {
+        TokenPair tokens = login();
+        List<Integer> activeIds = activeTokenIds(tokens.accessToken());
+        org.junit.jupiter.api.Assertions.assertEquals(1, activeIds.size());
+
+        // Access-token invalidation allows a one-second clock-skew buffer.
+        Thread.sleep(1100);
+        invalidateTokenOk(tokens.accessToken(), activeIds.get(0));
+
+        me(tokens.accessToken()).andExpect(status().isUnauthorized());
+        refreshExpectingUnauthorized(tokens.refreshToken());
+    }
+
+    /**
+     * Invalidating one token in a rotation chain must revoke every predecessor and successor
+     * in that chain, not just the chosen row.
+     */
+    @Test
+    void invalidatingActiveSessionRevokesWholeRotationChain() throws Exception {
+        TokenPair initial = login();
+        TokenPair rotated = refreshOk(initial.refreshToken());
+
+        List<Integer> activeIds = activeTokenIds(rotated.accessToken());
+        org.junit.jupiter.api.Assertions.assertEquals(2, activeIds.size());
+        invalidateTokenOk(rotated.accessToken(), activeIds.get(0));
+
+        refreshExpectingUnauthorized(initial.refreshToken());
+        refreshExpectingUnauthorized(rotated.refreshToken());
+    }
+
     // --- Helpers ---
 
     private record TokenPair(String accessToken, String refreshToken) {
@@ -584,6 +620,24 @@ class JwtTokenIntegrationTest {
     private ResultActions me(String accessToken) throws Exception {
         return mockMvc.perform(get("/api/jwt-test/me")
                 .header("Authorization", "Bearer " + accessToken));
+    }
+
+    private List<Integer> activeTokenIds(String accessToken) throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/refresh-tokens/active")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        JsonNode tokens = objectMapper.readTree(result.getResponse().getContentAsString());
+        List<Integer> ids = new ArrayList<>();
+        tokens.forEach(token -> ids.add(token.get("id").asInt()));
+        return ids;
+    }
+
+    private void invalidateTokenOk(String accessToken, int tokenId) throws Exception {
+        mockMvc.perform(post("/api/refresh-tokens/" + tokenId + "/invalidate")
+                        .header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isNoContent());
     }
 
     private TokenPair readTokens(MvcResult result) throws Exception {
