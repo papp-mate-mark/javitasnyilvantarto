@@ -40,6 +40,25 @@ public class RefreshToken {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
+    /**
+     * The token that superseded this one in the rotation chain (null for the
+     * current head of the chain). When this token is used for a graceful refresh
+     * and the superseding token was never acknowledged, the superseding token is
+     * deleted and a fresh one is issued from this token instead.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "superseded_by_id")
+    private RefreshToken supersededBy;
+
+    /**
+     * The token this one came from (null for a chain head / token created by login).
+     * Allows walking the chain backwards, e.g. to expire unacknowledged predecessors
+     * when a successor is used.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "supersedes_id")
+    private RefreshToken supersedes;
+
     @Column(name = "ip_address")
     private String ipAddress;
 

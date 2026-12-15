@@ -25,10 +25,21 @@ public class JwtFilter extends OncePerRequestFilter {
     @Autowired
     ApplicationContext context;
 
+    /**
+     * Skips JWT processing for the error endpoint and the login and token-refresh paths,
+     * which must remain reachable without an access token.
+     *
+     * @param request the incoming request
+     * @return {@code true} when the request should bypass this filter
+     */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String servletPath = request.getServletPath();
-        return servletPath != null && (servletPath.equals("/api/error") || servletPath.startsWith("/api/auth/login") || servletPath.startsWith("/api/auth/refresh"));
+        return servletPath != null && (
+            "/api/error".equals(servletPath)
+            || servletPath.startsWith("/api/auth/login")
+            || servletPath.startsWith("/api/auth/refresh")
+            );
     }
 
     @Override

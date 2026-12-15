@@ -10,26 +10,28 @@ import otvosuzlet.javitasnyilntarto.model.MyUserDetails;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
-import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.util.Base64;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
-import java.util.Collection;
 import java.util.List;
-import java.util.Collections;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
+/**
+ * Issues signed access and refresh JWTs, validates them, and tracks per-user invalidation
+ * times so tokens issued before a logout are rejected.
+ */
 @Service
 public class JWTService {
     private static final Logger logger = LoggerFactory.getLogger("fileLogger");
@@ -42,6 +44,14 @@ public class JWTService {
 
     private final long refreshTokenTtlMs;
 
+    /**
+     * Creates the signing service from the configured Base64-encoded secret and token lifetimes.
+     *
+     * @param secretKeyBase64 the Base64-encoded HMAC signing key
+     * @param accessTokenTtlMs the access-token lifetime in milliseconds
+     * @param refreshTokenTtlMs the refresh-token lifetime in milliseconds
+     * @throws IllegalStateException if the secret is missing or blank
+     */
     public JWTService(
             @Value("${jwt.secret-base64}") String secretKeyBase64,
             @Value("${jwt.access-token-ttl-ms}") long accessTokenTtlMs,
@@ -50,21 +60,15 @@ public class JWTService {
         this.accessTokenTtlMs = accessTokenTtlMs;
         this.refreshTokenTtlMs = refreshTokenTtlMs;
 
-        if (secretKeyBase64 != null && !secretKeyBase64.isBlank()) {
-            this.secretKey = secretKeyBase64.trim();
-            logger.info("Using provided JWT token key.");
-
-            return;
+        if (secretKeyBase64 == null || secretKeyBase64.isBlank()) {
+            throw new IllegalStateException(
+                "JWT secret key is not configured. Please set the JWT_SECRET_BASE64 environment variable "
+                + "to a Base64-encoded 256-bit key. A random key cannot be used in production because "
+                + "it would invalidate all existing tokens on every restart."
+            );
         }
-        // Fallback: generate a random secret at startup (tokens won't survive restart).
-        try {
-            KeyGenerator keyGen = KeyGenerator.getInstance("HmacSHA256");
-            SecretKey sk = keyGen.generateKey();
-            logger.info("JWT token key not provided. Using auto generated key.");
-            this.secretKey = Base64.getEncoder().encodeToString(sk.getEncoded());
-        } catch (NoSuchAlgorithmException e) {
-            throw new RuntimeException(e);
-        }
+        this.secretKey = secretKeyBase64.trim();
+        logger.info("Using provided JWT signing key.");
     }
 
     /**
@@ -87,21 +91,27 @@ public class JWTService {
         Map<String, Object> claims = new HashMap<>();
         claims.put("token_type", "access");
         claims.put("userId", ((MyUserDetails) user).getId());
-        
+
         List<String> roles = user.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 .toList();
         claims.put("authorities", roles);
-        
+
         return Jwts.builder()
                 .claims(claims)
                 .subject(user.getUsername())
                 .issuedAt(now)
                 .expiration(expiry)
+                // Every issued token must be unique. The claims above are only as precise as
+                // the second, and HMAC signing is deterministic, so without this two tokens
+                // minted for the same user inside one second are byte-identical — harmless
+                // for an access token, fatal for a refresh token, which is stored under a
+                // unique hash and would fail the insert.
+                .id(UUID.randomUUID().toString())
                 .signWith(getKey())
                 .compact();
     }
-    
+
     private String generateRefreshToken(String username) {
         long cMilis = System.currentTimeMillis();
         Date now = new Date(cMilis);
@@ -113,6 +123,10 @@ public class JWTService {
                 .subject(username)
                 .issuedAt(now)
                 .expiration(expiry)
+                // See generateAccessToken: two devices acting in the same second used to
+                // produce the same token, and the second insert violated
+                // refresh_tokens_token_hash_key.
+                .id(UUID.randomUUID().toString())
                 .signWith(getKey())
                 .compact();
     }
@@ -120,6 +134,16 @@ public class JWTService {
     private SecretKey getKey() {
         byte[] keyBytes = Decoders.BASE64.decode(secretKey);
         return Keys.hmacShaKeyFor(keyBytes);
+    }
+
+    /**
+     * Extracts the user ID from a given token.
+     *
+     * @param token The JWT string.
+     * @return The user ID embedded in the token's claims.
+     */
+    public Integer extractUserId(String token) {
+        return extractClaim(token, claims -> claims.get("userId", Integer.class));
     }
 
     /**
@@ -131,7 +155,7 @@ public class JWTService {
     public String extractUserName(String token) {
         return extractClaim(token, Claims::getSubject);
     }
-    
+
     /**
      * Extracts the token type from a given token.
      *
@@ -141,7 +165,7 @@ public class JWTService {
     public String extractTokenType(String token) {
         return extractClaim(token, claims -> claims.get("token_type", String.class));
     }
-    
+
     /**
      * Validates an access token against the provided UserDetails.
      * Ensures the token's subject matches the username, the token is not expired,
@@ -154,11 +178,11 @@ public class JWTService {
     public boolean validateAccessToken(String token, UserDetails userDetails) {
         final String userName = extractUserName(token);
 
-        return (userName.equals(userDetails.getUsername()) 
-                && !isTokenExpired(token) 
-                && "access".equals(extractTokenType(token))); 
+        return userName.equals(userDetails.getUsername())
+                && !isTokenExpired(token)
+                && "access".equals(extractTokenType(token));
     }
-    
+
     /**
      * Invalidates all existing tokens for the given user by recording the current time
      * as the invalidation point. Any tokens issued before this time will be rejected
@@ -226,8 +250,10 @@ public class JWTService {
             if (userId != null && userInvalidationTimes.containsKey(userId.toString())) {
                 Instant invalidationTime = userInvalidationTimes.get(userId.toString());
                 Instant tokenIssuedAt = extractClaim(token, Claims::getIssuedAt).toInstant();
-                if (tokenIssuedAt.plusSeconds(1).isBefore(invalidationTime)) { // Adding a 1-second buffer to account for potential clock skew
-                    logger.info("Rejecting invalidated token. Token issued at: {}, Invalidation time: {}", tokenIssuedAt, invalidationTime);
+                // A one-second buffer absorbs clock skew between the issuing and current clocks.
+                if (tokenIssuedAt.plusSeconds(1).isBefore(invalidationTime)) {
+                    logger.info("Rejecting invalidated token. Token issued at: {}, Invalidation time: {}",
+                            tokenIssuedAt, invalidationTime);
                     return false;
                 }
             }
