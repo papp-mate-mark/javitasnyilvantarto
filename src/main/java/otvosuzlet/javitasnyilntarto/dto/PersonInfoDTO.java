@@ -4,8 +4,8 @@ import lombok.Data;
 
 @Data
 public class PersonInfoDTO {
-    Integer Id;
-    String Name;
-    String Address;
-    String Phone;
+    private Integer id;
+    private String name;
+    private String address;
+    private String phone;
 }   
