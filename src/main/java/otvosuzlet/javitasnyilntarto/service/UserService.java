@@ -96,14 +96,25 @@ public interface UserService {
     LoginResponse verify(LoginRequestDto user, String ipAddress, String userAgent);
 
     /**
-     * Generates a new auth token based on a valid refresh token.
+     * Rotates the refresh chain: issues a new access/refresh pair using a valid refresh token.
+     * The old token is not invalidated immediately — it is linked to its successor so a client
+     * that lost the response can retry instead of being logged out. The client confirms receipt
+     * via {@link #acknowledgeRefresh(String)}, which expires the old token.
      *
      * @param refreshtoken The refresh token to use for generating new tokens.
      * @param ipAddress The client IP address.
      * @param userAgent The client user agent.
      * @return A login response containing the new auth tokens.
      */
-    LoginResponse refresh(String refreshtoken, String ipAddress, String userAgent);
+    LoginResponse refreshV2(String refreshtoken, String ipAddress, String userAgent);
+
+    /**
+     * Acknowledges receipt of a rotated refresh token: expires the token it superseded,
+     * closing the reuse window. Best-effort and idempotent — unknown tokens are ignored.
+     *
+     * @param refreshToken The newly issued refresh token being acknowledged.
+     */
+    void acknowledgeRefresh(String refreshToken);
 
     /**
      * Invalidates the given refresh token.

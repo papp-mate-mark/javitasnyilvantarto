@@ -99,7 +99,7 @@ class AuthIntegrationTest {
     void refreshShouldReturnNewTokensAndInvalidateOldRefreshToken() throws Exception {
         TokenPair tokens = login();
         // Refresh with the current refresh token (text/plain — same as real frontend)
-        MvcResult refreshResult = mockMvc.perform(post("/api/auth/refresh")
+        MvcResult refreshResult = mockMvc.perform(post("/api/auth/refresh-v2")
                         .contentType(MediaType.TEXT_PLAIN)
                         .content(tokens.refreshToken))
                 .andExpect(status().isOk())
@@ -108,14 +108,21 @@ class AuthIntegrationTest {
                 .andReturn();
 
         String newAccessToken = extractToken(refreshResult, "accessToken");
+        String newRefreshToken = extractToken(refreshResult, "refreshToken");
 
         // New access token should work
         mockMvc.perform(get("/api/auth/test")
                         .header("Authorization", "Bearer " + newAccessToken))
                 .andExpect(status().isOk());
 
-        // Old refresh token should be invalidated — second refresh fails
-        mockMvc.perform(post("/api/auth/refresh")
+        // Acknowledge receipt of the new token: this expires the old refresh token
+        mockMvc.perform(post("/api/auth/refresh-ack")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content(newRefreshToken))
+                .andExpect(status().isOk());
+
+        // Old refresh token should now be invalidated — second refresh fails
+        mockMvc.perform(post("/api/auth/refresh-v2")
                         .contentType(MediaType.TEXT_PLAIN)
                         .content(tokens.refreshToken))
                 .andExpect(status().isUnauthorized());
@@ -143,7 +150,7 @@ class AuthIntegrationTest {
                 .andExpect(status().isUnauthorized());
 
         // Refresh token should be rejected after logout
-        mockMvc.perform(post("/api/auth/refresh")
+        mockMvc.perform(post("/api/auth/refresh-v2")
                         .contentType(MediaType.TEXT_PLAIN)
                         .content(tokens.refreshToken))
                 .andExpect(status().isUnauthorized());
@@ -184,7 +191,7 @@ class AuthIntegrationTest {
         // All other sessions' refresh tokens should be rejected
         for (int i = 1; i < sessionCount; i++) {
             TokenPair other = sessions.get(i);
-            mockMvc.perform(post("/api/auth/refresh")
+            mockMvc.perform(post("/api/auth/refresh-v2")
                             .contentType(MediaType.TEXT_PLAIN)
                             .content(other.refreshToken))
                     .andExpect(status().isUnauthorized());
