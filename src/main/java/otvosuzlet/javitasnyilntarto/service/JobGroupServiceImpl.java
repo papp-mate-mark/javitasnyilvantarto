@@ -16,15 +16,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.lowagie.text.Cell;
-import com.lowagie.text.Document;
-import com.lowagie.text.Font;
-import com.lowagie.text.FontFactory;
-import com.lowagie.text.PageSize;
-import com.lowagie.text.Paragraph;
-import com.lowagie.text.alignment.HorizontalAlignment;
-import com.lowagie.text.alignment.VerticalAlignment;
-import com.lowagie.text.pdf.PdfWriter;
+import org.openpdf.text.Cell;
+import org.openpdf.text.Document;
+import org.openpdf.text.Font;
+import org.openpdf.text.FontFactory;
+import org.openpdf.text.PageSize;
+import org.openpdf.text.Paragraph;
+import org.openpdf.text.alignment.HorizontalAlignment;
+import org.openpdf.text.alignment.VerticalAlignment;
+import org.openpdf.text.pdf.PdfWriter;
 
 import otvosuzlet.javitasnyilntarto.dto.ActiveJobsRequestDTO;
 import otvosuzlet.javitasnyilntarto.dto.JobDto;
@@ -202,7 +202,7 @@ public class JobGroupServiceImpl implements JobGroupService {
             List<Job> remainingElements = new ArrayList<>(alljobs);
             DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy. MM. dd. HH:mm");
             do {
-                com.lowagie.text.Table topTable = new com.lowagie.text.Table(5);
+                org.openpdf.text.Table topTable = new org.openpdf.text.Table(5);
                 topTable.setWidths(new float[]{15f, 27.5f, 5f, 15f, 27.5f});
                 topTable.setWidth(90f);
                 topTable.setBorderWidth(0f);
@@ -235,7 +235,7 @@ public class JobGroupServiceImpl implements JobGroupService {
                 topTable.addCell(dateCell);
                 topTable.addCell(titleCell);
 
-                com.lowagie.text.Table restTable = new com.lowagie.text.Table(5);
+                org.openpdf.text.Table restTable = new org.openpdf.text.Table(5);
                 restTable.setWidths(new float[]{23.75f, 23.75f, 5f, 23.75f, 23.75f});
                 restTable.setBorderWidth(0f);
                 restTable.setWidth(90f);
