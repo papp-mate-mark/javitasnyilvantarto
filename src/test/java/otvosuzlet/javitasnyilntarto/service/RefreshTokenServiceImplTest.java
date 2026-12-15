@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import otvosuzlet.javitasnyilntarto.dto.RefreshTokenDataDto;
 import otvosuzlet.javitasnyilntarto.exceptions.InvalidCredentialsException;
 import otvosuzlet.javitasnyilntarto.model.RefreshToken;
+import otvosuzlet.javitasnyilntarto.model.User;
 import otvosuzlet.javitasnyilntarto.repository.RefreshTokenRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -23,6 +24,9 @@ public class RefreshTokenServiceImplTest {
 
     @Mock
     private RefreshTokenRepository refreshTokenRepository;
+
+    @Mock
+    private JWTService jwtService;
 
     @InjectMocks
     private RefreshTokenServiceImpl refreshTokenService;
@@ -53,10 +57,17 @@ public class RefreshTokenServiceImplTest {
         Assertions.assertEquals(12, result.get(1).getId());
     }
 
+    private User user(int id) {
+        User user = new User();
+        user.setId(id);
+        return user;
+    }
+
     @Test
     void invalidateTokenShouldSetRevokedAtWhenNull() {
         RefreshToken token = new RefreshToken();
         token.setId(1);
+        token.setUser(user(7));
         token.setRevokedAt(null);
 
         Mockito.when(refreshTokenRepository.findByIdAndUserUsername(1, "john")).thenReturn(Optional.of(token));
@@ -65,12 +76,14 @@ public class RefreshTokenServiceImplTest {
 
         Assertions.assertNotNull(token.getRevokedAt());
         Mockito.verify(refreshTokenRepository).save(token);
+        Mockito.verify(jwtService).invalidateTokensForUserId(7);
     }
 
     @Test
     void invalidateTokenShouldSetRevokedAtWhenInFuture() {
         RefreshToken token = new RefreshToken();
         token.setId(2);
+        token.setUser(user(7));
         Instant future = Instant.now().plusSeconds(3600);
         token.setRevokedAt(future);
 
@@ -81,12 +94,14 @@ public class RefreshTokenServiceImplTest {
         Assertions.assertNotNull(token.getRevokedAt());
         Assertions.assertTrue(token.getRevokedAt().isBefore(future));
         Mockito.verify(refreshTokenRepository).save(token);
+        Mockito.verify(jwtService).invalidateTokensForUserId(7);
     }
 
     @Test
     void invalidateTokenShouldKeepPastRevokedAt() {
         RefreshToken token = new RefreshToken();
         token.setId(3);
+        token.setUser(user(7));
         Instant past = Instant.now().minusSeconds(3600);
         token.setRevokedAt(past);
 
@@ -96,6 +111,7 @@ public class RefreshTokenServiceImplTest {
 
         Assertions.assertEquals(past, token.getRevokedAt());
         Mockito.verify(refreshTokenRepository).save(token);
+        Mockito.verify(jwtService).invalidateTokensForUserId(7);
     }
 
     @Test
@@ -106,6 +122,37 @@ public class RefreshTokenServiceImplTest {
             InvalidCredentialsException.class,
             () -> refreshTokenService.invalidateToken(99, "john")
         );
+    }
+
+    @Test
+    void invalidateTokenShouldRevokeWholeRotationChain() {
+        RefreshToken predecessor = new RefreshToken();
+        predecessor.setId(10);
+        predecessor.setRevokedAt(null);
+        RefreshToken token = new RefreshToken();
+        token.setId(11);
+        token.setUser(user(7));
+        token.setRevokedAt(null);
+        RefreshToken successor = new RefreshToken();
+        successor.setId(12);
+        successor.setRevokedAt(null);
+        predecessor.setSupersededBy(token);
+        token.setSupersedes(predecessor);
+        token.setSupersededBy(successor);
+        successor.setSupersedes(token);
+
+        Mockito.when(refreshTokenRepository.findByIdAndUserUsername(11, "john"))
+            .thenReturn(Optional.of(token));
+
+        refreshTokenService.invalidateToken(11, "john");
+
+        Assertions.assertNotNull(predecessor.getRevokedAt());
+        Assertions.assertNotNull(token.getRevokedAt());
+        Assertions.assertNotNull(successor.getRevokedAt());
+        Mockito.verify(refreshTokenRepository).save(predecessor);
+        Mockito.verify(refreshTokenRepository).save(token);
+        Mockito.verify(refreshTokenRepository).save(successor);
+        Mockito.verify(jwtService).invalidateTokensForUserId(7);
     }
 
     @Test

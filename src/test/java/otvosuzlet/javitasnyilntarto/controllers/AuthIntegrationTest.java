@@ -108,13 +108,20 @@ class AuthIntegrationTest {
                 .andReturn();
 
         String newAccessToken = extractToken(refreshResult, "accessToken");
+        String newRefreshToken = extractToken(refreshResult, "refreshToken");
 
         // New access token should work
         mockMvc.perform(get("/api/auth/test")
                         .header("Authorization", "Bearer " + newAccessToken))
                 .andExpect(status().isOk());
 
-        // Old refresh token should be invalidated — second refresh fails
+        // Acknowledge receipt of the new token: this expires the old refresh token
+        mockMvc.perform(post("/api/auth/refresh-ack")
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content(newRefreshToken))
+                .andExpect(status().isOk());
+
+        // Old refresh token should now be invalidated — second refresh fails
         mockMvc.perform(post("/api/auth/refresh")
                         .contentType(MediaType.TEXT_PLAIN)
                         .content(tokens.refreshToken))

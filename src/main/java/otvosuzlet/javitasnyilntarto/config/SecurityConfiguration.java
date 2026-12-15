@@ -48,6 +48,7 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(request -> request
                         .requestMatchers("/api/error").permitAll()
                         .requestMatchers("/api/auth/refresh").permitAll()
+                        .requestMatchers("/api/auth/refresh-ack").permitAll()
                         .requestMatchers("/api/auth/login").permitAll()
                         .requestMatchers("/api/ws/**").permitAll() //Authenticating websocket connections is not possible via security filter. It's handled in an interceptor.
                         .anyRequest().authenticated())
