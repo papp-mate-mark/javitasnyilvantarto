@@ -18,16 +18,16 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.lowagie.text.Cell;
-import com.lowagie.text.Document;
-import com.lowagie.text.Font;
-import com.lowagie.text.FontFactory;
-import com.lowagie.text.Image;
-import com.lowagie.text.PageSize;
-import com.lowagie.text.Paragraph;
-import com.lowagie.text.alignment.HorizontalAlignment;
-import com.lowagie.text.alignment.VerticalAlignment;
-import com.lowagie.text.pdf.PdfWriter;
+import org.openpdf.text.Cell;
+import org.openpdf.text.Document;
+import org.openpdf.text.Font;
+import org.openpdf.text.FontFactory;
+import org.openpdf.text.Image;
+import org.openpdf.text.PageSize;
+import org.openpdf.text.Paragraph;
+import org.openpdf.text.alignment.HorizontalAlignment;
+import org.openpdf.text.alignment.VerticalAlignment;
+import org.openpdf.text.pdf.PdfWriter;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
@@ -227,7 +227,7 @@ public class JobServiceImpl implements JobService {
             document.open();
             Font bigTitle = FontFactory.getFont(FontFactory.HELVETICA, 16f); // Bold, size 14
             Font dataFont = new Font(Font.HELVETICA, 12f); // Regular, size 12
-            com.lowagie.text.Table table = new com.lowagie.text.Table(2);
+            org.openpdf.text.Table table = new org.openpdf.text.Table(2);
             table.setSpacing(0f);
             table.setPadding(3f);
             table.setWidth(100f);
@@ -288,7 +288,7 @@ public class JobServiceImpl implements JobService {
             descriptionCell.setBorderWidthBottom(1f);
             table.addCell(descriptionCell);
             
-            com.lowagie.text.Table dateTable = new com.lowagie.text.Table(3);
+            org.openpdf.text.Table dateTable = new org.openpdf.text.Table(3);
             dateTable.setWidth(100f);
             dateTable.setPadding(3f);
             dateTable.setBorderWidth(0f);
@@ -324,7 +324,7 @@ public class JobServiceImpl implements JobService {
             Integer picsPerRow = 4;
             if (job.getBeforeImage().size() != 0) {
 
-                com.lowagie.text.Table picTable = new com.lowagie.text.Table(picsPerRow);
+                org.openpdf.text.Table picTable = new org.openpdf.text.Table(picsPerRow);
                 picTable.setWidth(100f);
                 picTable.setPadding(3f);
                 picTable.setBorderWidth(0f);
@@ -350,7 +350,7 @@ public class JobServiceImpl implements JobService {
             }
             
             if (job.getAfterImages().size() != 0) {
-                com.lowagie.text.Table picTable = new com.lowagie.text.Table(picsPerRow);
+                org.openpdf.text.Table picTable = new org.openpdf.text.Table(picsPerRow);
                 picTable.setWidth(100f);
                 picTable.setPadding(3f);
                 picTable.setBorderWidth(0f);
