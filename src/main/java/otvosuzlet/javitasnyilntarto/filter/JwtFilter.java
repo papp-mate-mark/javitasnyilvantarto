@@ -38,8 +38,7 @@ public class JwtFilter extends OncePerRequestFilter {
         return servletPath != null && (
             "/api/error".equals(servletPath)
             || servletPath.startsWith("/api/auth/login")
-            || servletPath.startsWith("/api/auth/refresh-v2")
-            || servletPath.startsWith("/api/auth/refresh-ack")
+            || servletPath.startsWith("/api/auth/refresh")
             );
     }
 

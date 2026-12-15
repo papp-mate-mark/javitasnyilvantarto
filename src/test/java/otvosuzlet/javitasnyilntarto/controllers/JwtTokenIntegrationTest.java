@@ -548,7 +548,7 @@ class JwtTokenIntegrationTest {
     }
 
     private TokenPair refreshOk(String refreshToken) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/auth/refresh-v2")
+        MvcResult result = mockMvc.perform(post("/api/auth/refresh")
                         .contentType(MediaType.TEXT_PLAIN)
                         .content(refreshToken))
                 .andExpect(status().isOk())
@@ -560,7 +560,7 @@ class JwtTokenIntegrationTest {
     }
 
     private void refreshExpectingUnauthorized(String refreshToken) throws Exception {
-        mockMvc.perform(post("/api/auth/refresh-v2")
+        mockMvc.perform(post("/api/auth/refresh")
                         .contentType(MediaType.TEXT_PLAIN)
                         .content(refreshToken))
                 .andExpect(status().isUnauthorized());

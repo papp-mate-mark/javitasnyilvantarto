@@ -277,7 +277,7 @@ public class UserServiceImpl implements UserService{
      */
     @Override
     @Transactional
-    public LoginResponse refreshV2(String refreshToken, String ipAddress, String userAgent) {
+    public LoginResponse refresh(String refreshToken, String ipAddress, String userAgent) {
         String tokenType;
         try {
             tokenType = jwtService.extractTokenType(refreshToken);
@@ -338,7 +338,7 @@ public class UserServiceImpl implements UserService{
     /**
      * Acknowledges receipt of a rotated refresh token: expires the token it superseded,
      * closing the reuse window. Best-effort and idempotent — unknown tokens are ignored
-     * (e.g. an orphan already deleted by {@link #refreshV2(String, String, String)}).
+     * (e.g. an orphan already deleted by {@link #refresh(String, String, String)}).
      *
      * @param refreshToken the newly issued refresh token being acknowledged
      */

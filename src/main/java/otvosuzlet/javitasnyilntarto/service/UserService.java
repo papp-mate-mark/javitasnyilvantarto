@@ -106,7 +106,7 @@ public interface UserService {
      * @param userAgent The client user agent.
      * @return A login response containing the new auth tokens.
      */
-    LoginResponse refreshV2(String refreshtoken, String ipAddress, String userAgent);
+    LoginResponse refresh(String refreshtoken, String ipAddress, String userAgent);
 
     /**
      * Acknowledges receipt of a rotated refresh token: expires the token it superseded,

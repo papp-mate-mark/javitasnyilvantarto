@@ -52,16 +52,16 @@ public class AuthController {
      * @return The updated login response containing new tokens.
      * @throws otvosuzlet.javitasnyilntarto.exceptions.InvalidCredentialsException if the token is invalid, expired or already acknowledged.
      */
-    @PostMapping("/refresh-v2")
-    public LoginResponse refreshV2(@RequestBody String refreshToken, HttpServletRequest request) {
+    @PostMapping("/refresh")
+    public LoginResponse refresh(@RequestBody String refreshToken, HttpServletRequest request) {
         String ipAddress = getClientIpAddress(request);
         String userAgent = request.getHeader("User-Agent");
-        return service.refreshV2(refreshToken, ipAddress, userAgent);
+        return service.refresh(refreshToken, ipAddress, userAgent);
     }
 
     /**
      * Acknowledges receipt of a rotated refresh token (the token the client received
-     * from {@link #refreshV2}). Expires the token it superseded, closing the reuse
+     * from {@link #refresh}). Expires the token it superseded, closing the reuse
      * window. Best-effort and idempotent: unknown tokens are ignored.
      *
      * @param refreshToken The raw (new) refresh token the client just received.

@@ -105,18 +105,18 @@ public class AuthControllerTest {
     }
 
     @Test
-    void refreshV2ShouldReturnUnauthorizedWhenServiceThrowsInvalidCredentials() throws Exception {
-        Mockito.when(userService.refreshV2(Mockito.anyString(), Mockito.anyString(), Mockito.anyString()))
+    void refreshShouldReturnUnauthorizedWhenServiceThrowsInvalidCredentials() throws Exception {
+        Mockito.when(userService.refresh(Mockito.anyString(), Mockito.anyString(), Mockito.anyString()))
             .thenThrow(new otvosuzlet.javitasnyilntarto.exceptions.InvalidCredentialsException("Invalid token"));
 
-        mockMvc.perform(post("/api/auth/refresh-v2")
+        mockMvc.perform(post("/api/auth/refresh")
                 .header("X-Real-IP", "198.51.100.20")
                 .header("User-Agent", "JUnit-Agent")
                 .contentType("application/json")
                 .content("\"refresh-token-value\""))
             .andExpect(status().isUnauthorized());
 
-        Mockito.verify(userService).refreshV2("\"refresh-token-value\"", "198.51.100.20", "JUnit-Agent");
+        Mockito.verify(userService).refresh("\"refresh-token-value\"", "198.51.100.20", "JUnit-Agent");
     }
 
     @Test
